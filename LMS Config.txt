@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Last Man Standing</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f5f1;--card:#fff;--tx:#1b1b1f;--mu:#6b6b73;--bd:#e2e0d9;--ac:#37003c;--act:#fff;--ok:#0a7d3b;--okb:#e1f5e8;--no:#b3261e;--nob:#fbe4e2;--wa:#8a5a00;--wab:#fff1d6}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141416;--card:#1e1e22;--tx:#f0eff3;--mu:#9a9aa5;--bd:#303036;--ac:#d9a8ff;--act:#1b0a22;--ok:#5ad78a;--okb:#12301e;--no:#ff8f86;--nob:#3a1816;--wa:#ffc766;--wab:#352a10}}
+:root[data-theme="dark"]{--bg:#141416;--card:#1e1e22;--tx:#f0eff3;--mu:#9a9aa5;--bd:#303036;--ac:#d9a8ff;--act:#1b0a22;--ok:#5ad78a;--okb:#12301e;--no:#ff8f86;--nob:#3a1816;--wa:#ffc766;--wab:#352a10}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mu);font-size:14px;margin:0 0 14px}
+nav{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
+nav button{flex:1 1 auto;white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+button,select,input{font:inherit;color:var(--tx)}
+button{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;cursor:pointer}
+button.p{background:var(--ac);color:var(--act);border-color:var(--ac)}
+button.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px;width:100%}
+textarea{width:100%;min-height:110px;font:14px monospace;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:9px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+.fx{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin-bottom:8px}
+.fx .k{grid-column:1/4;font-size:12px;color:var(--mu)}
+.fx button{width:100%;padding:12px 6px}
+.vs{color:var(--mu);font-size:13px}
+.tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600}
+.through{background:var(--okb);color:var(--ok)}.out{background:var(--nob);color:var(--no)}.pending,.auto{background:var(--wab);color:var(--wa)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}
+.warn{background:var(--wab);color:var(--wa);border-radius:10px;padding:10px;margin-bottom:10px;font-size:14px}
+a{color:var(--ac)}.mu{color:var(--mu);font-size:13px}
+.big{font-size:28px;font-weight:700}
+.gb{border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600;font-size:14px}
+.gb.live{background:var(--okb);color:var(--ok)}.gb.up{background:var(--wab);color:var(--wa)}.gb.lock{background:var(--nob);color:var(--no)}.gb.done{background:var(--bg);color:var(--mu);border:1px solid var(--bd)}
+</style>
+</head>
+<body>
+<main>
+<h1>⚽ Last Man Standing</h1>
+<p class="sub">Pick a team to win. Win and you’re through; draw or lose and you’re out. No team twice.</p>
+<div id="app"><p class="mu">Loading…</p></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* ===== 1. PASTE YOUR SUPABASE DETAILS HERE (Project Settings > API) ===== */
+const SUPABASE_URL="vbyinlnginczyuqetvfi";
+const SUPABASE_KEY="sb_publishable_K_yT5EYt8jqI8JD-Mz2l3A_CYdvutIJ";
+/* ======================================================================== */
+const CONFIGURED=!SUPABASE_URL.includes("PASTE");
+const sb=CONFIGURED?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+const L={};let ch=null;
+function mkdb(){
+  if(!ch)ch=sb.channel("docs").on("postgres_changes",{event:"*",schema:"public",table:"docs"},p=>{const del=p.eventType==="DELETE",r=del?p.old:p.new;(L[r.coll]||[]).forEach(f=>f(del?null:r,r.id))}).subscribe();
+  return{
+    collection(c){return{onSnapshot(cb,ecb){
+      const map={},emit=()=>cb({docs:Object.entries(map).map(([id,d])=>({id,data:()=>d}))});
+      (L[c]=L[c]||[]).push((r,id)=>{if(r)map[id]=r.data;else delete map[id];emit()});
+      sb.from("docs").select("id,data").eq("coll",c).then(({data,error})=>{if(error){ecb&&ecb(error);return}(data||[]).forEach(r=>{map[r.id]=r.data});emit()});
+    }}},
+    doc(path){const[c,id]=path.split("/");return{
+      async set(d){const{error}=await sb.from("docs").upsert({coll:c,id,data:d});if(error)throw error},
+      async update(d){const{error}=await sb.rpc("merge_doc",{c,i:id,patch:d});if(error)throw error},
+      async delete(){const{error}=await sb.from("docs").delete().eq("coll",c).eq("id",id);if(error)throw error}}}
+  }
+}
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S={cfg:{lockMins:90,fee:5,pay:"",},fx:{},players:{},paid:{},picks:{},praw:{},ent:{},games:{},paidDocs:{},priv:{},msgs:{}};
+let me=null,admin=false,tab="play",db=null,ready=false,agw=null,sgw=null,mth=null,gid=location.hash.slice(1)||null;
+const mk={};let GS={};
+const firstOpen=()=>allGws().find(g=>Date.now()<lockOf(g));
+const gwStat=g=>{if(Date.now()<lockOf(g))return g===firstOpen()?["OPEN – players can pick now","live"]:["FUTURE – not open yet","up"];return fxs(g).every(f=>f.st!=="sched")?["COMPLETE","done"]:["LOCKED – awaiting results","lock"]};
+const gcol=id=>`hsl(${(gl().indexOf(id)*67+280)%360} 55% 38%)`;
+const gameStatus=id=>{const o=gid;gid=id;try{const G=calc();if(G.winners)return["Finished","done"];if(!gws().some(g=>Date.now()>=lockOf(g)))return["Upcoming","up"];return["Active","live"]}finally{gid=o}};
+const gbanner=()=>gid&&S.games[gid]?`<div style="background:${gcol(gid)};color:#fff;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600;font-size:14px">${esc(gm().name)} · ${(GS[gid]||[""])[0]}</div>`:"";
+const PL="https://www.premierleague.com/fixtures";
+const fmt=d=>new Date(d).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+
+/* ---------- game logic ---------- */
+const allGws=()=>Object.keys(S.fx).map(Number).sort((a,b)=>a-b);
+const gm=()=>S.games[gid]||{};
+const gws=()=>allGws().filter(g=>g>=(gm().start||0));
+const fee=()=>gm().fee||5;
+const gl=()=>Object.keys(S.games).sort((a,b)=>(S.games[a].created||0)-(S.games[b].created||0));
+const myG=()=>((S.players[me]||{}).games||{})[gid];
+const setMyG=f=>{const p=S.players[me]||{},e=(p.games||{})[gid]||{};w("players/"+me,{...p,games:{...(p.games||{}),[gid]:f(e)}})};
+const fxs=g=>S.fx[g]||[];
+const lockOf=g=>fxs(g).length?Math.min(...fxs(g).map(f=>+new Date(f.ko)))-S.cfg.lockMins*60000:Infinity;
+const fxOf=(g,t)=>fxs(g).find(f=>f.h===t||f.a===t);
+const valid=(g,t)=>{const f=fxOf(g,t);return !!f&&!(f.st==="pp"&&!f.late)};
+const teams=g=>[...new Set(fxs(g).flatMap(f=>[f.h,f.a]))].sort((a,b)=>a.localeCompare(b));
+function rebuild(){S.ent={};S.picks={};S.paid=S.paidDocs[gid]||{};
+  Object.keys(S.players).forEach(u=>{const p=S.players[u],e=(p.games||{})[gid];if(!e)return;
+    S.ent[u]={name:e.name,owner:u,manual:p.manual};
+    const pg=((S.praw[u]||{}).g||{})[gid]||{};S.picks[u]=pg.m||{};
+    (e.extras||[]).forEach(x=>{S.ent[u+"~"+x.k]={name:x.name,owner:u,k:x.k};S.picks[u+"~"+x.k]=(pg.x||{})[x.k]||{}})})}
+const nm=id=>(S.ent[id]||{}).name||"Player";
+const short=f=>{const p=f.trim().split(/\s+/);return p.length>1?p[0]+" "+p.at(-1)[0].toUpperCase()+".":p[0]};
+const nk=id=>gid+"__"+id.replace("~","_");
+const fullName=id=>{const e=S.ent[id];return e&&(S.priv[e.owner]||{})[nk(id)]||nm(id)};
+const dn=id=>admin?fullName(id):nm(id);
+function calc(){
+  rebuild();const ps=Object.keys(S.ent).filter(id=>S.paid[id]).sort((a,b)=>nm(a).localeCompare(nm(b)));
+  const R={};ps.forEach(id=>R[id]={id,alive:true,hist:[],used:new Set()});
+  let open=null,winners=null,progress=null;
+  for(const g of gws()){
+    if(Date.now()<lockOf(g)){open=g;break}
+    const alive=ps.filter(id=>R[id].alive);
+    if(!alive.length||winners)break;
+    let pend=false;
+    for(const id of alive){
+      const r=R[id];let t=(S.picks[id]||{})[g],auto=false;
+      if(!t||!valid(g,t)||r.used.has(t)){auto=true;t=teams(g).find(x=>valid(g,x)&&!r.used.has(x))||null}
+      let res="pending";const f=t&&fxOf(g,t);
+      if(!t)res="out";
+      else if(f.st==="pp")res="through";
+      else if(f.st==="ft"){res=(f.h===t?f.hs>f.as:f.as>f.hs)?"through":"out"}
+      r.hist.push({g,t,res,auto});if(t)r.used.add(t);
+      if(res==="pending")pend=true;
+    }
+    alive.forEach(id=>{const h=R[id].hist.at(-1);if(h.res==="out")R[id].alive=false});
+    if(pend){progress=g;break}
+    const left=alive.filter(id=>R[id].alive);
+    if(left.length===1)winners=left;
+    else if(!left.length)winners=alive;
+  }
+  return{R,ps,open,winners,progress};
+}
+const used=(G,id)=>{const r=G.R[id];return r?r.used:new Set()};
+
+/* ---------- db ---------- */
+function sub(name,fn){db.collection(name).onSnapshot(s=>{fn(s);ready=true;render()},e=>{console.error(e);ready=true;render()})}
+let booted=false;
+async function boot(user){
+  if(booted)return;booted=true;me=user.id;admin=!!(await sb.rpc("is_admin")).data;db=mkdb();
+  sub("config",s=>{const d=s.docs.find(x=>x.id==="game");if(d)Object.assign(S.cfg,d.data())});
+  sub("fixtures",s=>{S.fx={};s.docs.forEach(x=>{S.fx[x.id.replace("gw","")]=x.data().list||[]})});
+  sub("players",s=>{S.players={};s.docs.forEach(x=>S.players[x.id]=x.data())});
+  sub("paid",s=>{S.paidDocs={};s.docs.forEach(x=>{S.paidDocs[x.id]=x.data().ids||{}})});
+  sub("msgs",s=>{S.msgs={};s.docs.forEach(x=>{S.msgs[x.id]=x.data()})});
+  if(admin)sub("private",s=>{S.p1={};s.docs.forEach(x=>{S.p1[x.id]=x.data().names||{}});S.priv={...(S.p2||{}),...S.p1}});
+  if(admin)sub("pnames",s=>{S.p2={};s.docs.forEach(x=>{S.p2[x.id]=x.data().names||{}});S.priv={...S.p2,...(S.p1||{})}});
+  sub("games",s=>{S.games={};s.docs.forEach(x=>{S.games[x.id]=x.data()})});
+  sub("picks",s=>{S.praw={};s.docs.forEach(x=>{S.praw[x.id]=x.data()})});
+  setInterval(()=>{if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()},30000);
+}
+if(!CONFIGURED){ready=true;document.addEventListener("DOMContentLoaded",render)}
+else{
+  sb.auth.getSession().then(({data})=>{if(data.session)boot(data.session.user);else{ready=true;render()}});
+  sb.auth.onAuthStateChange((ev,sess)=>{if(sess&&sess.user)boot(sess.user)});
+}
+function vLogin(){return`<div class="card"><h2>Sign in</h2><p class="mu">Create an account with your email, or sign in if you already have one.</p><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" style="margin-top:8px"><div class="row" style="margin-top:10px">${B("login","Sign in","","p")}${B("signup","Create account")}</div><p id="am" class="mu"></p></div>`}
+const w=(p,d)=>db.doc(p).set(d).catch(e=>alert("Couldn’t save: "+(e.message||e.code)));
+const mlist=t=>Object.values((t||{}).m||{}).sort((a,b)=>a.t-b.t);
+const mu=(u,d)=>db.doc("msgs/"+u).update(d).catch(()=>db.doc("msgs/"+u).set(d)).catch(e=>alert("Couldn’t send: "+(e.message||e.code)));
+const lastOf=(u,f)=>mlist(S.msgs[u]).filter(x=>x.f===f).at(-1);
+const unreadA=u=>{const l=lastOf(u,"p");return !!l&&l.t>(S.msgs[u].ra||0)};
+const unreadP=()=>{const l=me&&lastOf(me,"a");return !!l&&l.t>(S.msgs[me].rp||0)};
+const tn=u=>Object.values(S.priv[u]||{})[0]||(S.msgs[u]||{}).n||"Player";
+const countUnpaid=()=>{let n=0;Object.keys(S.players).forEach(u=>{const gs=S.players[u].games||{};Object.keys(gs).forEach(g=>{if(!S.games[g])return;[u,...(gs[g].extras||[]).map(x=>u+"~"+x.k)].forEach(id=>{if(!(S.paidDocs[g]||{})[id])n++})})});return n};
+const bub=(x,own)=>`<div style="display:flex;justify-content:${own?"flex-end":"flex-start"};margin:6px 0"><div style="max-width:85%;padding:8px 11px;border-radius:12px;background:${own?"var(--ac)":"var(--bg)"};color:${own?"var(--act)":"var(--tx)"};white-space:pre-wrap;word-break:break-word">${esc(x.x)}<div style="font-size:11px;opacity:.7;margin-top:3px">${fmt(x.t)}</div></div></div>`;
+const mid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const pw=d=>db.doc("private/"+me).update(d).catch(()=>db.doc("private/"+me).set(d)).catch(e=>alert("Couldn’t save: "+(e.message||e.code)));
+
+/* ---------- actions ---------- */
+const gv=i=>document.getElementById(i).value.trim(),am=t=>{document.getElementById("am").textContent=t};
+const A={
+  async login(){const{error}=await sb.auth.signInWithPassword({email:gv("em"),password:document.getElementById("pw").value});if(error)am(error.message)},
+  async signup(){const{data,error}=await sb.auth.signUp({email:gv("em"),password:document.getElementById("pw").value});if(error)return am(error.message);if(!data.session)am("Check your email to confirm your account, then sign in.")},
+  out(){sb.auth.signOut().then(()=>location.reload())},
+  join(){const f=document.getElementById("nm").value.trim(),sel=document.getElementById("jt"),t=sel&&sel.value;
+    if(!gid||f.split(/\s+/).length<2)return alert("Please enter your full name (first and last name).");
+    if(sel&&!t)return alert("Please choose your team for this gameweek.");
+    setMyG(e=>({...e,name:short(f)}));pw({names:{[nk(me)]:f}});if(t)A.pick(t,me)},
+  pick(t,id){id=id||me;const g=calc().open,[o,k]=id.split("~"),raw={...(S.praw[o]||{})},pg={...((raw.g||{})[gid]||{})};
+    if(k)pg.x={...(pg.x||{}),[k]:{...((pg.x||{})[k]||{}),[g]:t}};else pg.m={...(pg.m||{}),[g]:t};
+    w("picks/"+o,{...raw,g:{...(raw.g||{}),[gid]:pg}})},
+  addE(){const f=document.getElementById("en").value.trim(),sel=document.getElementById("et"),t=sel&&sel.value;
+    if(f.split(/\s+/).length<2)return alert("Please enter their full name (first and last name).");
+    if(sel&&!t)return alert("Please choose a team for this entry.");
+    const k=Date.now().toString(36);setMyG(e=>({...e,extras:[...(e.extras||[]),{k,name:short(f)}]}));pw({names:{[nk(me+"~"+k)]:f}});if(t)A.pick(t,me+"~"+k)},
+  rem(k){if(confirm("Remove this entry?"))setMyG(e=>({...e,extras:(e.extras||[]).filter(x=>x.k!==k)}))},
+  tab(t){tab=t;render()},
+  cfg(){w("config/game",{lockMins:+document.getElementById("lm").value||90,pay:document.getElementById("pay").value,fb:document.getElementById("fb").value.trim()})},
+  newGame(){const n=document.getElementById("gn").value.trim();if(!n)return alert("Give the game a name");const id="g"+Date.now().toString(36);
+    w("games/"+id,{name:n,fee:+document.getElementById("gf").value||5,start:+document.getElementById("gs").value||0,prize:document.getElementById("gp").value.trim(),created:Date.now()});gid=id;location.hash=id},
+  updGame(){if(!confirm('Update the selected game: '+gm().name+'?'))return;const n=document.getElementById("gn").value.trim()||gm().name;w("games/"+gid,{...gm(),name:n,fee:+document.getElementById("gf").value||5,start:+document.getElementById("gs").value||0,prize:document.getElementById("gp").value.trim()})},
+  game(v){gid=v;location.hash=v;render()},
+  paid(id,v){w("paid/"+gid,{ids:{...(S.paidDocs[gid]||{}),[id]:v}})},
+  add(){const n=document.getElementById("an").value.trim();if(!n||!gid)return;const id="m"+Date.now().toString(36);w("players/"+id,{games:{[gid]:{name:short(n)}},manual:true});w("pnames/"+id,{names:{[nk(id)]:n}});A.paid(id,true)},
+  imp(){
+    const g=+document.getElementById("ig").value,list=[];
+    document.getElementById("it").value.split("\n").forEach(l=>{
+      const m=l.trim().match(/^(.+?)\s+(?:v|vs|-)\s+(.+?)[,\t ]+(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2})/i);
+      if(m)list.push({h:m[1].trim(),a:m[2].trim(),ko:new Date(m[3]+"T"+m[4].padStart(5,"0")).toISOString(),st:"sched"});
+    });
+    if(!g||!list.length)return alert("Enter a gameweek number and at least one line like: Arsenal v Chelsea, 2026-11-28 15:00");
+    if(S.fx[g]&&!confirm("Gameweek "+g+" already has fixtures. Replace them? Results entered so far will be lost."))return;w("fixtures/gw"+g,{list});agw=g;
+  },
+  fx(g,i,st){const f0=fxs(g)[i];if(!confirm('Gameweek '+g+': '+(st==='ft'?'save full-time score for':st==='pp'?'mark as postponed:':'reset')+' '+f0.h+' v '+f0.a+'?'))return;
+    const l=fxs(g).map(f=>({...f})),f=l[i];
+    if(st==="ft"){f.hs=+document.getElementById("hs"+i).value||0;f.as=+document.getElementById("as"+i).value||0;f.st="ft"}
+    if(st==="pp"){f.st="pp";f.late=Date.now()>=lockOf(g)}
+    if(st==="reset"){f.st="sched";delete f.late}
+    w("fixtures/gw"+g,{list:l});
+  },
+  sendP(){const x=document.getElementById("mx").value.trim();if(!x||!me)return;const g=Object.values((S.players[me]||{}).games||{})[0];
+    mu(me,{n:(g&&g.name)||"New player",m:{[mid()]:{f:"p",t:Date.now(),x}}})},
+  sendA(){const x=document.getElementById("mx").value.trim();if(!x||!mth)return;mu(mth,{m:{[mid()]:{f:"a",t:Date.now(),x}},ra:Date.now()})},
+  delgw(g){if(confirm('Delete all fixtures for Gameweek '+g+'?'))db.doc('fixtures/gw'+g).delete().catch(e=>alert('Couldn’t delete: '+(e.message||e.code)))},
+  ath(v){mth=v;render()},
+  apick(v,id){if(v)A.pick(v,id)},agw(v){agw=+v;render()},sgw(v){sgw=+v;render()},
+  copy(id){navigator.clipboard.writeText(document.getElementById(id).value).then(()=>alert("Copied"))},
+  csv(){
+    const G=calc(),g=sgw,rows=[["Player","Pick","Result","Auto-picked","Status"]];
+    G.ps.forEach(id=>{const h=G.R[id].hist.find(x=>x.g===g);if(h)rows.push([dn(id),h.t||"",h.res,h.auto?"yes":"",G.R[id].alive?"In":"Out"])});
+    const data=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"}));a.download="gameweek-"+g+"-picks.csv";a.click();
+  }
+};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,args=b.dataset.p?JSON.parse(b.dataset.p):[];A[a](...args)});
+document.addEventListener("change",e=>{const b=e.target.closest("[data-c]");if(b)A[b.dataset.c](b.value,b.dataset.id)});
+const B=(a,label,args,cls="",dis=false)=>`<button class="${cls}" data-a="${a}" data-p='${esc(JSON.stringify(args||[]))}' ${dis?"disabled":""}>${label}</button>`;
+const chip=r=>`<span class="tag ${r}">${r==="through"?"Through":r==="out"?"Out":"Pending"}</span>`;
+
+/* ---------- views ---------- */
+function teamSel(G,idn){const g=G.open;if(!g)return"";return`<p class="mu" style="margin:10px 0 4px">Pick for Gameweek ${g} (closes ${fmt(lockOf(g))})</p><select id="${idn}"><option value="">Choose a team…</option>${teams(g).filter(t=>valid(g,t)).map(t=>`<option>${esc(t)}</option>`).join("")}</select>`}
+function vEntry(G,id){
+  const nmH=esc(nm(id)),paid=!!S.paid[id],r=G.R[id],g=G.open,alive=r?r.alive:true;let h="";
+  if(!paid)h+=`<div class="card"><h2>${nmH}</h2><span class="tag pending">Unpaid</span><p class="mu">Your pick is saved but only counts once the organiser confirms your payment.</p>${id!==me?B("rem","Remove entry",[id.split("~")[1]]):""}</div>`;
+  else h+=`<div class="card"><div class="mu">${nmH}</div><div class="big">${alive?"In ✅":"Out ❌"}</div></div>`;
+  if(alive&&g&&!G.winners){
+    const cur=(S.picks[id]||{})[g],u=used(G,id),mins=Math.round((lockOf(g)-Date.now())/60000);
+    h+=`<div class="card"><h2>${nmH} – Gameweek ${g} pick</h2><p class="mu">Closes ${fmt(lockOf(g))} (${mins>=60?Math.floor(mins/60)+"h ":""}${mins%60}m left). Miss it and you’re auto-picked: the first team alphabetically not yet used.</p>`;
+    if(cur&&!valid(g,cur))h+=`<div class="warn">${esc(cur)}’s game has been postponed – choose another team.</div>`;
+    fxs(g).forEach(f=>{const pp=f.st==="pp"&&!f.late;
+      h+=`<div class="fx"><span class="k">${fmt(f.ko)}${pp?" · POSTPONED":""}</span>`+
+      [f.h,null,f.a].map(t=>t?B("pick",esc(t),[t,id],cur===t?"on":"",pp||u.has(t)):`<span class="vs">v</span>`).join("")+`</div>`});
+    h+=u.size?`<p class="mu">Already used: ${[...u].sort().map(esc).join(", ")}</p>`:"";
+    h+=`</div>`;
+  }
+  if(r&&r.hist.length)h+=`<div class="card"><h2>${nmH} – history</h2><table>${r.hist.map(x=>`<tr><td>GW${x.g}</td><td>${esc(x.t||"–")}</td><td>${x.auto?'<span class="tag auto">auto</span>':""}</td><td>${chip(x.res)}</td></tr>`).join("")}</table></div>`;
+  return h;
+}
+function vPlay(G){
+  if(!me)return`<div class="card">Sign in to claude.ai to play.</div>`;
+  if(!myG())return`<div class="card"><h2>Join ${esc(gm().name)}</h2><p class="mu">Entry is £${fee()} per entry. Enter your full name – only the organiser sees it. Other players see your first name and last initial (e.g. “Dave S.”).</p><input id="nm" placeholder="Full name" maxlength="40">${teamSel(G,"jt")}<div style="margin-top:10px">${B("join","Join","","p")}</div></div>`;
+  const ids=[me,...(myG().extras||[]).map(x=>me+"~"+x.k)],un=ids.filter(i=>!S.paid[i]).length;
+  let h=`<div class="card"><div class="row">${gm().prize?`<div><div class="mu">Prize Pot</div><div class="big">£${esc(gm().prize)}</div></div>`:""}<div><div class="mu">Your entries</div><div class="big">${ids.length}</div></div></div>`;
+  if(G.winners)h+=`<p><b>🏆 Winner${G.winners.length>1?"s (split pot)":""}: ${G.winners.map(nm).map(esc).join(", ")}</b></p>`;
+  if(un)h+=`<p class="warn" style="margin-top:10px">${un} unpaid. Total due £${un*fee()}. ${esc(S.cfg.pay||"Ask the organiser how to pay.")}</p>`;
+  h+=`<p class="mu"><a href="${PL}" target="_blank" rel="noopener">Check fixtures on premierleague.com ↗</a>${/^https?:\/\//.test(S.cfg.fb||"")?` · <a href="${esc(S.cfg.fb)}" target="_blank" rel="noopener">Facebook group ↗</a>`:""}</p></div>`;
+  h+=ids.map(i=>vEntry(G,i)).join("");
+  if(!G.open&&!G.winners)h+=`<div class="card">Waiting for the next gameweek’s fixtures.</div>`;
+  h+=`<div class="card"><h2>Add another entry</h2><p class="mu">Managing entries for others? Add each one here (£${esc(fee())} each).</p><input id="en" placeholder="Their full name" maxlength="40">${teamSel(G,"et")}<div style="margin-top:10px">${B("addE","Add entry","","p")}</div></div>`;
+  return h;
+}
+function vSheet(G){
+  const locked=gws().filter(g=>Date.now()>=lockOf(g));
+  if(!locked.length)return`<div class="card">Everyone’s picks appear here once the gameweek deadline passes.</div>`;
+  if(!sgw||!locked.includes(sgw))sgw=locked.at(-1);
+  const rows=G.ps.map(id=>({id,h:G.R[id].hist.find(x=>x.g===sgw),a:G.R[id].alive})).filter(x=>x.h);
+  const txt=`Gameweek ${sgw} picks\n`+rows.map(x=>`${nm(x.id)}: ${x.h.t||"-"}${x.h.auto?" (auto)":""}${x.h.res==="pending"?"":x.h.res==="through"?" ✅":" ❌"}`).join("\n");
+  return`<div class="card"><div class="row"><select data-c="sgw">${locked.map(g=>`<option value="${g}" ${g===sgw?"selected":""}>Gameweek ${g}</option>`).join("")}</select>${B("copy","Copy for WhatsApp",["tx"])}${B("csv","Download CSV")}</div>
+  <textarea id="tx" hidden>${esc(txt)}</textarea><div class="scroll" style="margin-top:10px"><table><tr><th>Player</th><th>Pick</th><th>Result</th></tr>${rows.map(x=>`<tr><td>${esc(dn(x.id))}</td><td>${esc(x.h.t||"–")} ${x.h.auto?'<span class="tag auto">auto</span>':""}</td><td>${chip(x.h.res)}</td></tr>`).join("")}</table></div></div>`;
+}
+function vPlayers(G){
+  const al=G.ps.filter(id=>G.R[id].alive),ou=G.ps.filter(id=>!G.R[id].alive);
+  return`<div class="card"><h2>Still in (${al.length})</h2>${al.map(id=>esc(dn(id))).join(", ")||"–"}</div><div class="card"><h2>Out (${ou.length})</h2>${ou.map(id=>esc(dn(id))+` <span class="mu">GW${G.R[id].hist.at(-1).g}</span>`).join(", ")||"–"}</div>${gm().prize?`<p class="mu">Prize Pot: £${esc(gm().prize)}</p>`:""}`;
+}
+function vAdmin(G){
+  const all=allGws();if(!agw||!all.includes(agw))agw=G.open||all.at(-1)||null;
+  const gc=`<div class="card"><h2>Games</h2>${gbanner()}<p class="mu">Run several games at once. Each has its own players, payments, picks and used teams; fixtures and results are shared. “Starts GW” is the first gameweek the game uses.</p><div class="row"><input id="gn" placeholder="Game name" value="${esc(gm().name||"")}"><input id="gf" type="number" placeholder="Entry £" value="${esc(gm().fee||5)}"><input id="gs" type="number" placeholder="Starts GW" value="${esc(gm().start||"")}"></div><div class="row" style="margin-top:8px"><label>Total money (£, paid entries – only you see this)<input readonly value="${G.ps.length*fee()}"></label><label>Prize Pot (£)<input id="gp" type="number" value="${esc(gm().prize??"")}"></label></div><div class="row" style="margin-top:8px">${B("newGame","Create new game",[],"p")}${gid?B("updGame","Update selected"):""}</div></div>`;
+  let h=gc+`<div class="card"><h2>Fixtures</h2><p class="mu">The Premier League site can’t be read automatically from here. Open it, copy the weekend’s fixtures, and paste one per line.</p><p><a href="${PL}" target="_blank" rel="noopener">Open premierleague.com/fixtures ↗</a></p>
+  <div class="row"><input id="ig" type="number" placeholder="Gameweek no." value="${all.length?all.at(-1)+1:1}"></div>
+  <textarea id="it" placeholder="Arsenal v Chelsea, 2026-11-28 15:00&#10;Spurs v Everton, 2026-11-28 17:30"></textarea>${B("imp","Save fixtures",[],"p")}</div>`;
+  const st=agw?gwStat(agw):['',''];if(agw){h+=`<div class="card"><h2>Results &amp; postponements</h2><div class="gb ${st[1]}">Editing GAMEWEEK ${agw} · ${st[0]}</div><p class="mu">Fixtures and results are shared by every game that uses this gameweek.</p><select data-c="agw">${all.map(g=>`<option value="${g}" ${g===agw?"selected":""}>Gameweek ${g} – ${gwStat(g)[0]}</option>`).join("")}</select>${st[1]==="up"?`<div style="margin-top:8px">${B("delgw","Delete this future gameweek",[agw])}</div>`:""}<p class="mu">Deadline ${fmt(lockOf(agw))}. A game postponed after the deadline counts as “through”; before it, players must re-pick.</p>`;
+    fxs(agw).forEach((f,i)=>{h+=`<div class="card" style="margin:8px 0 0"><b>${esc(f.h)} v ${esc(f.a)}</b> <span class="mu">${fmt(f.ko)}</span> ${f.st==="ft"?`<span class="tag through">FT ${f.hs}-${f.as}</span>`:f.st==="pp"?`<span class="tag auto">Postponed${f.late?" (after deadline)":""}</span>`:""}
+    <div class="row" style="margin-top:6px"><input id="hs${i}" type="number" placeholder="${esc(f.h)}" value="${f.hs??""}"><input id="as${i}" type="number" placeholder="${esc(f.a)}" value="${f.as??""}">${B("fx","Full time",[agw,i,"ft"])}${B("fx","Postponed",[agw,i,"pp"])}${B("fx","Reset",[agw,i,"reset"])}</div></div>`});
+    h+=`</div>`}
+  const g=G.open;
+  if(g&&gid){const miss=G.ps.filter(id=>G.R[id].alive&&!((S.picks[id]||{})[g]&&valid(g,S.picks[id][g])));
+    const url=location.href.split("#")[0];
+    const m1=`⚽ Last Man Standing (${gm().name}): Gameweek ${g} fixtures are in. Make your pick before ${fmt(lockOf(g))}. ${url}`;
+    const m2=`⏰ Last Man Standing (${gm().name}) reminder: ${miss.map(nm).join(", ")||"everyone"} – you haven’t picked for Gameweek ${g}. Deadline ${fmt(lockOf(g))}, then you’re auto-picked alphabetically. ${url}`;
+    h+=`<div class="card"><h2>Reminders (GW${g})</h2><p class="mu">Browsers can’t send push notifications from here, so copy these into your WhatsApp group.</p>
+    <textarea id="m1" style="min-height:70px">${esc(m1)}</textarea><div class="row">${B("copy","Copy",["m1"])}<a href="https://wa.me/?text=${encodeURIComponent(m1)}" target="_blank" rel="noopener"><button style="width:100%">WhatsApp</button></a></div>
+    <textarea id="m2" style="min-height:80px;margin-top:10px">${esc(m2)}</textarea><div class="row">${B("copy","Copy",["m2"])}<a href="https://wa.me/?text=${encodeURIComponent(m2)}" target="_blank" rel="noopener"><button style="width:100%">WhatsApp</button></a></div></div>`}
+  if(gid){const lg=gws().filter(x=>Date.now()>=lockOf(x)).at(-1),url=location.href.split("#")[0]+"#"+gid,al=G.ps.filter(i=>G.R[i].alive);
+    let t=`🏆 Last Man Standing – ${gm().name}\n${gm().prize?"Prize Pot: £"+gm().prize+" · ":""}Still in: ${al.length} of ${G.ps.length}\n`;
+    if(lg)t+=`\nGameweek ${lg} picks:\n`+G.ps.map(i=>({i,h:G.R[i].hist.find(x=>x.g===lg)})).filter(x=>x.h).map(x=>`${nm(x.i)}: ${x.h.t||"-"}${x.h.auto?" (auto)":""}${x.h.res==="through"?" ✅":x.h.res==="out"?" ❌":""}`).join("\n")+"\n";
+    t+=G.winners?`\n🏆 Winner${G.winners.length>1?"s (split pot)":""}: ${G.winners.map(nm).join(", ")}`:al.length?`\nStill standing: ${al.map(nm).join(", ")}`:"";
+    t+=G.open?`\n\nGameweek ${G.open} is open – deadline ${fmt(lockOf(G.open))}. Make your pick: ${url}`:`\n\n${url}`;
+    h+=`<div class="card"><h2>Facebook update</h2><p class="mu">Uses first names and initials only. Edit if you like, copy, then paste into your group.</p><textarea id="ut" style="min-height:170px">${esc(t)}</textarea><div class="row">${B("copy","Copy update",["ut"],"p")}${/^https?:\/\//.test(S.cfg.fb||"")?`<a href="${esc(S.cfg.fb)}" target="_blank" rel="noopener"><button style="width:100%">Open Facebook group</button></a>`:""}</div></div>`}
+  h+=`<div class="card"><h2>Players &amp; payments</h2><div class="scroll"><table>`;
+  Object.keys(S.ent).sort((a,b)=>nm(a).localeCompare(nm(b))).forEach(id=>{
+    h+=`<tr><td>${esc(fullName(id))}${S.ent[id].manual?' <span class="mu">(manual)</span>':S.ent[id].k?' <span class="mu">(managed by '+esc(nm(S.ent[id].owner))+')</span>':""}</td><td>${S.paid[id]?'<span class="tag through">Paid</span>':'<span class="tag pending">Unpaid</span>'}</td><td>${B("paid",S.paid[id]?"Unmark":"Mark paid",[id,!S.paid[id]])}</td>`+
+    (g&&S.paid[id]&&G.R[id]&&G.R[id].alive?`<td><select data-c="apick" data-id="${id}"><option value="">Set pick…</option>${teams(g).filter(t=>valid(g,t)&&!used(G,id).has(t)).map(t=>`<option ${((S.picks[id]||{})[g]===t)?"selected":""}>${esc(t)}</option>`).join("")}</select></td>`:"<td></td>")+`</tr>`});
+  h+=`</table></div><div class="row" style="margin-top:10px"><input id="an" placeholder="Add a cash-paying player"> ${B("add","Add (paid)")}</div></div>
+  <div class="card"><h2>Settings (all games)</h2><div class="row"><label>Close picks (mins before first kick-off)<input id="lm" type="number" value="${esc(S.cfg.lockMins)}"></label></div>
+  <p class="mu" style="margin-bottom:4px">Facebook group link (shown to players)</p><input id="fb" placeholder="https://www.facebook.com/groups/…" value="${esc(S.cfg.fb||"")}"><p class="mu" style="margin:10px 0 4px">How to pay (shown to players)</p><textarea id="pay" style="min-height:60px">${esc(S.cfg.pay)}</textarea>${B("cfg","Save settings",[],"p")}</div>`;
+  return h;
+}
+function vMsg(){
+  if(!me)return`<div class="card">Sign in to message the organiser.</div>`;
+  const t=S.msgs[me]||{},ms=mlist(t),l=lastOf(me,"a");
+  if(l&&l.t>(t.rp||0)&&mk.p!==l.t){mk.p=l.t;mu(me,{rp:Date.now()})}
+  return`<div class="card"><h2>Message the organiser</h2><p class="mu">Only you and the organiser can see this conversation.</p>${ms.length?ms.map(x=>bub(x,x.f==="p")).join(""):'<p class="mu">No messages yet.</p>'}<textarea id="mx" style="min-height:70px;margin-top:8px" placeholder="Write a message…"></textarea><div style="margin-top:8px">${B("sendP","Send",[],"p")}</div></div>`;
+}
+function vInbox(){
+  const us=Object.keys(S.msgs).filter(u=>mlist(S.msgs[u]).length).sort((a,b)=>mlist(S.msgs[b]).at(-1).t-mlist(S.msgs[a]).at(-1).t);
+  if(!us.length)return`<div class="card">No messages yet.</div>`;
+  if(!mth||!us.includes(mth))mth=us[0];
+  const t=S.msgs[mth],l=lastOf(mth,"p");
+  if(l&&l.t>(t.ra||0)&&mk.a!==mth+l.t){mk.a=mth+l.t;mu(mth,{ra:Date.now()})}
+  return`<div class="card"><select data-c="ath">${us.map(u=>`<option value="${u}" ${u===mth?"selected":""}>${esc(tn(u))}${unreadA(u)?" ●":""}</option>`).join("")}</select><div style="margin-top:8px">${mlist(t).map(x=>bub(x,x.f==="a")).join("")}</div><textarea id="mx" style="min-height:70px;margin-top:8px" placeholder="Reply…"></textarea><div style="margin-top:8px">${B("sendA","Send reply",[],"p")}</div></div>`;
+}
+function render(){
+  if(!ready)return;const el=document.getElementById("app");
+  if(!CONFIGURED){el.innerHTML=`<div class="card">Setup needed: paste your Supabase project URL and anon key at the top of this file’s script.</div>`;return}
+  if(!me){el.innerHTML=vLogin();return}
+  if(!db){el.innerHTML=`<div class="card">Connecting…</div>`;return}
+  if(!S.games[gid])gid=gl()[0]||null;
+  GS={};gl().forEach(i=>{GS[i]=gameStatus(i)});
+  const G=calc(),tabs=[["play","My game"],["sheet","Picks sheet"],["players","Players"]],bd=n=>n?` <span class="tag pending">${n}</span>`:"",aU=admin?Object.keys(S.msgs).filter(unreadA).length:0,uN=admin?countUnpaid():0,pU=unreadP()?1:0;
+  if(admin){tabs.push(["inbox","Inbox"+bd(aU)],["admin","Admin"+bd(uN)])}else tabs.push(["msg","Message"+bd(pU)]);
+  const tot=admin?aU+uN:pU;document.title=(tot?"("+tot+") ":"")+"Last Man Standing";
+  const view=(!gid&&!["admin","msg","inbox"].includes(tab))?`<div class="card">No games yet. ${admin?"Create one in the Admin tab.":"The organiser will set one up soon."}</div>`:{play:vPlay,sheet:vSheet,players:vPlayers,admin:vAdmin,msg:vMsg,inbox:vInbox}[tab](G);
+  const gsel=gl().length?`<select data-c="game" style="margin-top:6px">${gl().map(i=>`<option value="${i}" ${i===gid?"selected":""}>${esc(S.games[i].name)} · ${GS[i][0]}</option>`).join("")}</select>`:"";
+  const f=document.activeElement,keep=f&&f.id?f.id:null,val=keep&&f.value,tag=f&&f.tagName;
+  if(/INPUT|TEXTAREA/.test(tag||"")){return}
+  el.innerHTML=gsel+gbanner()+`<nav>${tabs.map(([k,l])=>B("tab",l,[k],tab===k?"on":"")).join("")}</nav>${view}${tab==="play"&&!admin&&me&&gid?vMsg():""}<p class="mu" style="margin-top:16px">${B("out","Sign out")}</p>`;
+}
+</script>
+</body>
+</html>
