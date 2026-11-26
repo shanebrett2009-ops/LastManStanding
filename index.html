@@ -73,7 +73,7 @@ function mkdb(){
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const S={cfg:{lockMins:90,fee:5,pay:"",},fx:{},players:{},paid:{},picks:{},praw:{},ent:{},games:{},paidDocs:{},priv:{},msgs:{}};
 let me=null,admin=false,tab="play",db=null,ready=false,agw=null,sgw=null,mth=null,gid=location.hash.slice(1)||null;
-const mk={};let GS={};
+const mk={};let GS={},fgw=null;
 const firstOpen=()=>allGws().find(g=>Date.now()<lockOf(g));
 const gwStat=g=>{if(Date.now()<lockOf(g))return g===firstOpen()?["OPEN – players can pick now","live"]:["FUTURE – not open yet","up"];return fxs(g).every(f=>f.st!=="sched")?["COMPLETE","done"]:["LOCKED – awaiting results","lock"]};
 const gcol=id=>`hsl(${(gl().indexOf(id)*67+280)%360} 55% 38%)`;
@@ -215,6 +215,7 @@ const A={
   sendA(){const x=document.getElementById("mx").value.trim();if(!x||!mth)return;mu(mth,{m:{[mid()]:{f:"a",t:Date.now(),x}},ra:Date.now()})},
   delgw(g){if(confirm('Delete all fixtures for Gameweek '+g+'?'))db.doc('fixtures/gw'+g).delete().catch(e=>alert('Couldn’t delete: '+(e.message||e.code)))},
   ath(v){mth=v;render()},
+  fgw(v){fgw=+v;render()},
   apick(v,id){if(v)A.pick(v,id)},agw(v){agw=+v;render()},sgw(v){sgw=+v;render()},
   copy(id){navigator.clipboard.writeText(document.getElementById(id).value).then(()=>alert("Copied"))},
   csv(){
@@ -307,6 +308,13 @@ function vAdmin(G){
   <p class="mu" style="margin-bottom:4px">Facebook group link (shown to players)</p><input id="fb" placeholder="https://www.facebook.com/groups/…" value="${esc(S.cfg.fb||"")}"><p class="mu" style="margin:10px 0 4px">How to pay (shown to players)</p><textarea id="pay" style="min-height:60px">${esc(S.cfg.pay)}</textarea>${B("cfg","Save settings",[],"p")}</div>`;
   return h;
 }
+function vFixtures(){
+  const all=allGws();
+  if(!all.length)return`<div class="card"><h2>Fixtures</h2><p class="mu">No fixtures have been added yet. <a href="${PL}" target="_blank" rel="noopener">See premierleague.com ↗</a></p></div>`;
+  if(!fgw||!all.includes(fgw))fgw=firstOpen()||all.at(-1);
+  const st=gwStat(fgw),l=[...fxs(fgw)].sort((a,b)=>new Date(a.ko)-new Date(b.ko));
+  return`<div class="card"><h2>Fixtures</h2><select data-c="fgw">${all.map(g=>`<option value="${g}" ${g===fgw?"selected":""}>Gameweek ${g} – ${gwStat(g)[0]}</option>`).join("")}</select><div class="gb ${st[1]}">Gameweek ${fgw} · ${st[0]}</div><p class="mu">Picks close ${fmt(lockOf(fgw))}</p>${l.map(f=>`<div class="fx"><span class="k">${fmt(f.ko)}${f.st==="pp"?" · POSTPONED":""}</span><b>${esc(f.h)}</b><span class="vs">${f.st==="ft"?f.hs+" – "+f.as:"v"}</span><b style="text-align:right">${esc(f.a)}</b></div>`).join("")}<p class="mu"><a href="${PL}" target="_blank" rel="noopener">premierleague.com fixtures ↗</a></p></div>`;
+}
 function vMsg(){
   if(!me)return`<div class="card">Sign in to message the organiser.</div>`;
   const t=S.msgs[me]||{},ms=mlist(t),l=lastOf(me,"a");
@@ -328,10 +336,10 @@ function render(){
   if(!db){el.innerHTML=`<div class="card">Connecting…</div>`;return}
   if(!S.games[gid])gid=gl()[0]||null;
   GS={};gl().forEach(i=>{GS[i]=gameStatus(i)});
-  const G=calc(),tabs=[["play","My game"],["sheet","Picks sheet"],["players","Players"]],bd=n=>n?` <span class="tag pending">${n}</span>`:"",aU=admin?Object.keys(S.msgs).filter(unreadA).length:0,uN=admin?countUnpaid():0,pU=unreadP()?1:0;
+  const G=calc(),tabs=[["play","My game"],["fixtures","Fixtures"],["sheet","Picks sheet"],["players","Players"]],bd=n=>n?` <span class="tag pending">${n}</span>`:"",aU=admin?Object.keys(S.msgs).filter(unreadA).length:0,uN=admin?countUnpaid():0,pU=unreadP()?1:0;
   if(admin){tabs.push(["inbox","Inbox"+bd(aU)],["admin","Admin"+bd(uN)])}else tabs.push(["msg","Message"+bd(pU)]);
   const tot=admin?aU+uN:pU;document.title=(tot?"("+tot+") ":"")+"Last Man Standing";
-  const view=(!gid&&!["admin","msg","inbox"].includes(tab))?`<div class="card">No games yet. ${admin?"Create one in the Admin tab.":"The organiser will set one up soon."}</div>`:{play:vPlay,sheet:vSheet,players:vPlayers,admin:vAdmin,msg:vMsg,inbox:vInbox}[tab](G);
+  const view=(!gid&&!["admin","msg","inbox","fixtures"].includes(tab))?`<div class="card">No games yet. ${admin?"Create one in the Admin tab.":"The organiser will set one up soon."}</div>`:{play:vPlay,sheet:vSheet,players:vPlayers,admin:vAdmin,msg:vMsg,inbox:vInbox,fixtures:vFixtures}[tab](G);
   const gsel=gl().length?`<select data-c="game" style="margin-top:6px">${gl().map(i=>`<option value="${i}" ${i===gid?"selected":""}>${esc(S.games[i].name)} · ${GS[i][0]}</option>`).join("")}</select>`:"";
   const f=document.activeElement,keep=f&&f.id?f.id:null,val=keep&&f.value,tag=f&&f.tagName;
   if(/INPUT|TEXTAREA/.test(tag||"")){return}
