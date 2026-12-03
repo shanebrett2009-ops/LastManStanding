@@ -6,10 +6,10 @@
 <title>Last Man Standing</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#f6f5f1;--card:#fff;--tx:#1b1b1f;--mu:#6b6b73;--bd:#e2e0d9;--ac:#37003c;--act:#fff;--ok:#0a7d3b;--okb:#e1f5e8;--no:#b3261e;--nob:#fbe4e2;--wa:#8a5a00;--wab:#fff1d6}
+--bg:#f3f0f6;--card:#fff;--tx:#1d1326;--mu:#6e6577;--bd:#e4dcea;--ac:#38003c;--act:#fff;--ok:#0b7a3e;--okb:#d9fbe8;--no:#b3174a;--nob:#fde3ec;--wa:#8a5a00;--wab:#fff3d6;--gr:#00ff85;--tint:#f7f2fb}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141416;--card:#1e1e22;--tx:#f0eff3;--mu:#9a9aa5;--bd:#303036;--ac:#d9a8ff;--act:#1b0a22;--ok:#5ad78a;--okb:#12301e;--no:#ff8f86;--nob:#3a1816;--wa:#ffc766;--wab:#352a10}}
-:root[data-theme="dark"]{--bg:#141416;--card:#1e1e22;--tx:#f0eff3;--mu:#9a9aa5;--bd:#303036;--ac:#d9a8ff;--act:#1b0a22;--ok:#5ad78a;--okb:#12301e;--no:#ff8f86;--nob:#3a1816;--wa:#ffc766;--wab:#352a10}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#160a1c;--card:#24112c;--tx:#f4eefa;--mu:#a999b5;--bd:#3d2549;--ac:#00ff85;--act:#2a0830;--ok:#00ff85;--okb:#0f3a29;--no:#ff7aa6;--nob:#3d1426;--wa:#ffcf70;--wab:#3a2c12;--gr:#00ff85;--tint:#2d1636}}
+:root[data-theme="dark"]{--bg:#160a1c;--card:#24112c;--tx:#f4eefa;--mu:#a999b5;--bd:#3d2549;--ac:#00ff85;--act:#2a0830;--ok:#00ff85;--okb:#0f3a29;--no:#ff7aa6;--nob:#3d1426;--wa:#ffcf70;--wab:#3a2c12;--gr:#00ff85;--tint:#2d1636}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:720px;margin:0 auto;padding:16px}
@@ -39,11 +39,30 @@ a{color:var(--ac)}.mu{color:var(--mu);font-size:13px}
 .big{font-size:28px;font-weight:700}
 .gb{border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600;font-size:14px}
 .gb.live{background:var(--okb);color:var(--ok)}.gb.up{background:var(--wab);color:var(--wa)}.gb.lock{background:var(--nob);color:var(--no)}.gb.done{background:var(--bg);color:var(--mu);border:1px solid var(--bd)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gr);outline-offset:1px}
+.hero{background:radial-gradient(circle at 88% 130%,rgba(0,255,133,.38),transparent 46%),linear-gradient(135deg,#38003c,#5d1169);color:#fff;position:relative;overflow:hidden;padding:24px 16px 28px;border-bottom:4px solid var(--gr)}
+.hero::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 46px,transparent 46px 92px)}
+.hero::after{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border:2px solid rgba(255,255,255,.2);border-radius:50%}
+.hero-in{max-width:720px;margin:0 auto;position:relative;z-index:1}
+.kick{font:700 12px "Barlow Condensed",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--gr)}
+.hero h1{font:800 40px/1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.02em;margin:6px 0 6px;color:#fff}
+.tag2{opacity:.88;font-size:14px}
+h2{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;font-size:20px;color:var(--ac)}
+.card{border-radius:16px;box-shadow:0 1px 2px rgba(56,0,60,.06),0 8px 22px rgba(56,0,60,.07)}
+details.card{border-left:5px solid var(--gr)}details.card summary{color:var(--ac)}
+nav button{border-radius:99px;font-weight:600;padding:8px 14px}
+nav button.on{box-shadow:inset 0 -3px 0 var(--gr)}
+button.p{font-weight:600;box-shadow:inset 0 -3px 0 var(--gr)}
+.fx{background:var(--tint);border-radius:12px;padding:8px}
+.fx button.on{background:var(--gr);color:#38003c;border-color:var(--gr);font-weight:700}
+.big{color:var(--ac)}
+th{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+<header class="hero"><div class="hero-in"><div class="kick">Premier League</div><h1>Last Man Standing</h1><div class="tag2">Pick a winner. Survive the week. Be the last one left.</div></div></header>
 <main>
-<h1>⚽ Last Man Standing</h1>
 <details class="card" open style="font-size:14px"><summary style="font-weight:700;cursor:pointer">How it works</summary>
 <p><b>Last Man Standing</b> – £5 to enter. You have to pick a team you think will win. If they do, you progress to round 2. If they draw or lose, you are out.</p>
 <p>You can only use the same team once. If you fail to choose a team, you are automatically assigned the first team alphabetically that you have not used. All money and teams must be in before the line-up has been announced for the first game.</p>
