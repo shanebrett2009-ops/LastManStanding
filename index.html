@@ -1,4 +1,4 @@
-f<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
@@ -77,7 +77,7 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 const SUPABASE_URL="https://vbyinlnginczyuqetvfi.supabase.co";
 const SUPABASE_KEY="sb_publishable_K_yT5EYt8jqI8JD-Mz2l3A_CYdvutIJ";
 const SPORTSDB_KEY="123"; // free key = top 5 teams only. A paid TheSportsDB key here gives the full table.
-const FOOTBALL_DATA_KEY="797805b5d3c942b6a9712082295ebb63"; // optional: free key from football-data.org gives the full 20-team live table
+const USE_TABLE_PROXY=true; // full live table via your Supabase function "pl-table" (see setup steps)
 /* ======================================================================== */
 const CONFIGURED=!SUPABASE_URL.includes("PASTE");
 const sb=CONFIGURED?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
@@ -355,14 +355,14 @@ function vFixtures(){
 const TB={rows:null,ts:0,busy:false,err:false};
 function loadTable(){
   if(TB.busy||Date.now()-TB.ts<900000)return;
-  const SRC=FOOTBALL_DATA_KEY?"fd":"sdb";try{const c=JSON.parse(localStorage.getItem("lms_tbl2")||"null");if(c&&c.src===SRC&&Date.now()-c.ts<900000&&c.rows.length){TB.rows=c.rows;TB.ts=c.ts;return}}catch(e){}
+  const SRC=USE_TABLE_PROXY?"fd":"sdb";try{const c=JSON.parse(localStorage.getItem("lms_tbl2")||"null");if(c&&c.src===SRC&&Date.now()-c.ts<900000&&c.rows.length){TB.rows=c.rows;TB.ts=c.ts;return}}catch(e){}
   TB.busy=true;
   const d=new Date(),y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;
-  const req=FOOTBALL_DATA_KEY
-    ?fetch("https://api.football-data.org/v4/competitions/PL/standings",{headers:{"X-Auth-Token":FOOTBALL_DATA_KEY}}).then(r=>{if(!r.ok)throw {http:r.status};return r.json()}).then(j=>j.standings[0].table.map(r=>({t:r.team.shortName||r.team.name,p:r.playedGames,w:r.won,d:r.draw,l:r.lost,gd:r.goalDifference,pts:r.points})))
+  const req=USE_TABLE_PROXY
+    ?sb.functions.invoke("pl-table").then(({data,error})=>{if(error)throw error;return data}).then(j=>j.standings[0].table.map(r=>({t:r.team.shortName||r.team.name,p:r.playedGames,w:r.won,d:r.draw,l:r.lost,gd:r.goalDifference,pts:r.points})))
     :fetch("https://www.thesportsdb.com/api/v1/json/"+SPORTSDB_KEY+"/lookuptable.php?l=4328&s="+y+"-"+(y+1)).then(r=>r.json()).then(j=>(j.table||[]).sort((a,b)=>+a.intRank-+b.intRank).map(r=>({t:r.strTeam,p:r.intPlayed,w:r.intWin,d:r.intDraw,l:r.intLoss,gd:r.intGoalDifference,pts:r.intPoints})));
   req.then(rows=>{TB.rows=rows;TB.err=!rows.length;if(rows.length)try{localStorage.setItem("lms_tbl2",JSON.stringify({src:SRC,ts:Date.now(),rows}))}catch(e){}})
-    .catch(e=>{TB.err=true;TB.msg=e&&e.http?"the service replied HTTP "+e.http+(e.http===401||e.http===403?" – check the API key":e.http===429?" – too many requests, try again in a minute":""):"the browser blocked the request (most likely CORS) or there is no connection"}).finally(()=>{TB.busy=false;TB.ts=Date.now();render()});
+    .catch(e=>{TB.err=true;const h=e&&(e.http||(e.context&&e.context.status));TB.msg=h?"the service replied HTTP "+h+(h===401||h===403?" – check the key secret and that Verify JWT is switched off":h===404?" – function not found, check it is named pl-table":h===429?" – too many requests, try again in a minute":""):"couldn’t reach the function"}).finally(()=>{TB.busy=false;TB.ts=Date.now();render()});
 }
 function vTable(){
   loadTable();
@@ -374,7 +374,7 @@ function vTable(){
   else if(api.length){rows=api;note="Only the top "+api.length+" are available from the free data source."}
   if(!rows)return`<div class="card"><h2>Premier League table</h2><p class="mu">${TB.err?"The table isn’t available just now. See it on "+link:"Loading…"}</p></div>`;
   const n=rows.length;
-  return`<div class="card"><h2>Premier League table</h2><div class="scroll"><table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${rows.map((r,i)=>{const c=i<4?"var(--ok)":i>=n-3&&n>=20?"var(--no)":"transparent";return`<tr><td style="border-left:4px solid ${c}">${i+1}</td><td>${esc(r.t)}</td><td>${esc(r.p)}</td><td>${esc(r.w)}</td><td>${esc(r.d)}</td><td>${esc(r.l)}</td><td>${esc(r.gd)}</td><td><b>${esc(r.pts)}</b></td></tr>`}).join("")}</table></div><p class="mu">Green: top four. Pink: bottom three. ${note} Official table: ${link}</p>${admin&&FOOTBALL_DATA_KEY&&api.length<20?`<p class="warn">Live feed not working: ${esc(TB.msg||(TB.busy?"still loading…":"only "+api.length+" rows came back"))}</p>`:""}</div>`;
+  return`<div class="card"><h2>Premier League table</h2><div class="scroll"><table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${rows.map((r,i)=>{const c=i<4?"var(--ok)":i>=n-3&&n>=20?"var(--no)":"transparent";return`<tr><td style="border-left:4px solid ${c}">${i+1}</td><td>${esc(r.t)}</td><td>${esc(r.p)}</td><td>${esc(r.w)}</td><td>${esc(r.d)}</td><td>${esc(r.l)}</td><td>${esc(r.gd)}</td><td><b>${esc(r.pts)}</b></td></tr>`}).join("")}</table></div><p class="mu">Green: top four. Pink: bottom three. ${note} Official table: ${link}</p>${admin&&USE_TABLE_PROXY&&api.length<20?`<p class="warn">Live feed not working: ${esc(TB.msg||(TB.busy?"still loading…":"only "+api.length+" rows came back"))}</p>`:""}</div>`;
 }
 function vMsg(){
   if(!me)return`<div class="card">Sign in to message the organiser.</div>`;
