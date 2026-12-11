@@ -77,6 +77,7 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 const SUPABASE_URL="https://vbyinlnginczyuqetvfi.supabase.co";
 const SUPABASE_KEY="sb_publishable_K_yT5EYt8jqI8JD-Mz2l3A_CYdvutIJ";
 const SPORTSDB_KEY="123"; // free key = top 5 teams only. A paid TheSportsDB key here gives the full table.
+const FOOTBALL_DATA_KEY="797805b5d3c942b6a9712082295ebb63"; // optional: free key from football-data.org gives the full 20-team live table
 /* ======================================================================== */
 const CONFIGURED=!SUPABASE_URL.includes("PASTE");
 const sb=CONFIGURED?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
@@ -353,18 +354,22 @@ function vFixtures(){
 }
 const TB={rows:null,ts:0,busy:false,err:false};
 function loadTable(){
-  if(TB.busy||Date.now()-TB.ts<600000)return;TB.busy=true;
+  if(TB.busy||Date.now()-TB.ts<900000)return;
+  try{const c=JSON.parse(localStorage.getItem("lms_tbl")||"null");if(c&&Date.now()-c.ts<900000&&c.rows.length){TB.rows=c.rows;TB.ts=c.ts;return}}catch(e){}
+  TB.busy=true;
   const d=new Date(),y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;
-  fetch("https://www.thesportsdb.com/api/v1/json/"+SPORTSDB_KEY+"/lookuptable.php?l=4328&s="+y+"-"+(y+1)).then(r=>r.json())
-    .then(j=>{TB.rows=(j.table||[]).sort((a,b)=>+a.intRank-+b.intRank);TB.err=!TB.rows.length})
+  const req=FOOTBALL_DATA_KEY
+    ?fetch("https://api.football-data.org/v4/competitions/PL/standings",{headers:{"X-Auth-Token":FOOTBALL_DATA_KEY}}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>j.standings[0].table.map(r=>({t:r.team.shortName||r.team.name,p:r.playedGames,w:r.won,d:r.draw,l:r.lost,gd:r.goalDifference,pts:r.points})))
+    :fetch("https://www.thesportsdb.com/api/v1/json/"+SPORTSDB_KEY+"/lookuptable.php?l=4328&s="+y+"-"+(y+1)).then(r=>r.json()).then(j=>(j.table||[]).sort((a,b)=>+a.intRank-+b.intRank).map(r=>({t:r.strTeam,p:r.intPlayed,w:r.intWin,d:r.intDraw,l:r.intLoss,gd:r.intGoalDifference,pts:r.intPoints})));
+  req.then(rows=>{TB.rows=rows;TB.err=!rows.length;if(rows.length)try{localStorage.setItem("lms_tbl",JSON.stringify({ts:Date.now(),rows}))}catch(e){}})
     .catch(()=>{TB.err=true}).finally(()=>{TB.busy=false;TB.ts=Date.now();render()});
 }
 function vTable(){
   loadTable();
   const link=`<a href="https://www.premierleague.com/tables" target="_blank" rel="noopener">premierleague.com/tables ↗</a>`;
   let rows=null,note="";
-  const api=(TB.rows||[]).map(r=>({t:r.strTeam,p:r.intPlayed,w:r.intWin,d:r.intDraw,l:r.intLoss,gd:r.intGoalDifference,pts:r.intPoints}));
-  if(api.length>=20){rows=api;note="Data from TheSportsDB."}
+  const api=TB.rows||[];
+  if(api.length>=20){rows=api;note="Live data feed."}
   else if(S.tbl&&S.tbl.rows&&S.tbl.rows.length){rows=S.tbl.rows;note="Updated by the organiser "+fmt(S.tbl.at)+"."}
   else if(api.length){rows=api;note="Only the top "+api.length+" are available from the free data source."}
   if(!rows)return`<div class="card"><h2>Premier League table</h2><p class="mu">${TB.err?"The table isn’t available just now. See it on "+link:"Loading…"}</p></div>`;
