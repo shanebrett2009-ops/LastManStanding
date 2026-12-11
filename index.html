@@ -347,6 +347,21 @@ function vFixtures(){
   const st=gwStat(fgw),l=[...fxs(fgw)].sort((a,b)=>new Date(a.ko)-new Date(b.ko));
   return`<div class="card"><h2>Fixtures</h2><select data-c="fgw">${all.map(g=>`<option value="${g}" ${g===fgw?"selected":""}>Gameweek ${g} – ${gwStat(g)[0]}</option>`).join("")}</select><div class="gb ${st[1]}">Gameweek ${fgw} · ${st[0]}</div><p class="mu">Picks close ${fmt(lockOf(fgw))}</p>${l.map(f=>`<div class="fx"><span class="k">${fmt(f.ko)}${f.st==="pp"?" · POSTPONED":""}</span><b>${esc(f.h)}</b><span class="vs">${f.st==="ft"?f.hs+" – "+f.as:"v"}</span><b style="text-align:right">${esc(f.a)}</b></div>`).join("")}<p class="mu"><a href="${PL}" target="_blank" rel="noopener">premierleague.com fixtures ↗</a></p></div>`;
 }
+const TB={rows:null,ts:0,busy:false,err:false};
+function loadTable(){
+  if(TB.busy||Date.now()-TB.ts<600000)return;TB.busy=true;
+  const d=new Date(),y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;
+  fetch("https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=4328&s="+y+"-"+(y+1)).then(r=>r.json())
+    .then(j=>{TB.rows=(j.table||[]).sort((a,b)=>+a.intRank-+b.intRank);TB.err=!TB.rows.length})
+    .catch(()=>{TB.err=true}).finally(()=>{TB.busy=false;TB.ts=Date.now();render()});
+}
+function vTable(){
+  loadTable();
+  const link=`<a href="https://www.premierleague.com/tables" target="_blank" rel="noopener">premierleague.com/tables ↗</a>`;
+  if(!TB.rows)return`<div class="card"><h2>Premier League table</h2><p class="mu">${TB.err?"The table couldn’t be loaded just now. See it on "+link:"Loading…"}</p></div>`;
+  const n=TB.rows.length;
+  return`<div class="card"><h2>Premier League table</h2><div class="scroll"><table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${TB.rows.map((r,i)=>{const c=i<4?"var(--ok)":i>=n-3?"var(--no)":"transparent";return`<tr><td style="border-left:4px solid ${c}">${esc(r.intRank)}</td><td>${esc(r.strTeam)}</td><td>${esc(r.intPlayed)}</td><td>${esc(r.intWin)}</td><td>${esc(r.intDraw)}</td><td>${esc(r.intLoss)}</td><td>${esc(r.intGoalDifference)}</td><td><b>${esc(r.intPoints)}</b></td></tr>`}).join("")}</table></div><p class="mu">Green: top four. Pink: bottom three. Data from TheSportsDB and may lag behind live scores. Official table: ${link}</p></div>`;
+}
 function vMsg(){
   if(!me)return`<div class="card">Sign in to message the organiser.</div>`;
   const t=S.msgs[me]||{},ms=mlist(t),l=lastOf(me,"a");
@@ -375,7 +390,7 @@ function render(){
   const gsel=gl().length?`<select data-c="game" style="margin-top:6px">${gl().map(i=>`<option value="${i}" ${i===gid?"selected":""}>${esc(S.games[i].name)} · ${GS[i][0]}</option>`).join("")}</select>`:"";
   const f=document.activeElement,keep=f&&f.id?f.id:null,val=keep&&f.value,tag=f&&f.tagName;
   if(/INPUT|TEXTAREA/.test(tag||"")){return}
-  el.innerHTML=gsel+gbanner()+`<nav>${tabs.map(([k,l])=>B("tab",l,[k],tab===k?"on":"")).join("")}</nav>${view}${tab==="play"&&!admin&&me&&gid?vMsg():""}<p class="mu" style="margin-top:16px">${B("out","Sign out")}</p>`;
+  el.innerHTML=gsel+gbanner()+`<nav>${tabs.map(([k,l])=>B("tab",l,[k],tab===k?"on":"")).join("")}</nav>${view}${tab==="play"?vTable():""}${tab==="play"&&!admin&&me&&gid?vMsg():""}<p class="mu" style="margin-top:16px">${B("out","Sign out")}</p>`;
 }
 </script>
 </body>
