@@ -76,6 +76,7 @@ th{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 /* ===== 1. PASTE YOUR SUPABASE DETAILS HERE (Project Settings > API) ===== */
 const SUPABASE_URL="https://vbyinlnginczyuqetvfi.supabase.co";
 const SUPABASE_KEY="sb_publishable_K_yT5EYt8jqI8JD-Mz2l3A_CYdvutIJ";
+const SPORTSDB_KEY="123"; // free key = top 5 teams only. A paid TheSportsDB key here gives the full table.
 /* ======================================================================== */
 const CONFIGURED=!SUPABASE_URL.includes("PASTE");
 const sb=CONFIGURED?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
@@ -164,7 +165,7 @@ function sub(name,fn){db.collection(name).onSnapshot(s=>{fn(s);ready=true;render
 let booted=false;
 async function boot(user){
   if(booted)return;booted=true;me=user.id;admin=!!(await sb.rpc("is_admin")).data;db=mkdb();
-  sub("config",s=>{const d=s.docs.find(x=>x.id==="game");if(d)Object.assign(S.cfg,d.data())});
+  sub("config",s=>{const tb=s.docs.find(x=>x.id==="table");S.tbl=tb?tb.data():null;const d=s.docs.find(x=>x.id==="game");if(d)Object.assign(S.cfg,d.data())});
   sub("fixtures",s=>{S.fx={};s.docs.forEach(x=>{S.fx[x.id.replace("gw","")]=x.data().list||[]})});
   sub("players",s=>{S.players={};s.docs.forEach(x=>S.players[x.id]=x.data())});
   sub("paid",s=>{S.paidDocs={};s.docs.forEach(x=>{S.paidDocs[x.id]=x.data().ids||{}})});
@@ -218,6 +219,8 @@ const A={
   updGame(){if(!confirm('Update the selected game: '+gm().name+'?'))return;const n=document.getElementById("gn").value.trim()||gm().name;w("games/"+gid,{...gm(),name:n,fee:+document.getElementById("gf").value||5,start:+document.getElementById("gs").value||0,prize:document.getElementById("gp").value.trim()})},
   bb(id){const[o,k]=id.split("~");if(o!==me)return;if(!confirm("Request a buy-back for £"+fee()+"? You then pay the organiser, who confirms it."))return;
     if(k)setMyG(e=>({...e,extras:(e.extras||[]).map(x=>x.k===k?{...x,bb:true}:x)}));else setMyG(e=>({...e,bb:true}))},
+  saveTbl(){const rows=document.getElementById("tb").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>l.split(/[,\t]+/).map(x=>x.trim())).filter(c=>c.length>=7).map(c=>({t:c[0],p:c[1],w:c[2],d:c[3],l:c[4],gd:c[5],pts:c[6]}));
+    if(rows.length<2)return alert("Enter one team per line: Team, P, W, D, L, GD, Pts");w("config/table",{rows,at:Date.now()})},
   delGame(){if(!gid)return;const id=gid,n=gm().name;
     if(prompt("This permanently deletes the game “"+n+"” and its payment records. Type DELETE to confirm.")!=="DELETE")return;
     Promise.all([db.doc("games/"+id).delete(),db.doc("paid/"+id).delete()]).then(()=>{gid=null;location.hash="";render()}).catch(e=>alert("Couldn’t delete: "+(e.message||e.code)))},
@@ -338,6 +341,7 @@ function vAdmin(G){
   h+=`</table></div><div class="row" style="margin-top:10px"><input id="an" placeholder="Add a cash-paying player"> ${B("add","Add (paid)")}</div></div>
   <div class="card"><h2>Settings (all games)</h2><div class="row"><label>Close picks (mins before first kick-off)<input id="lm" type="number" value="${esc(S.cfg.lockMins)}"></label></div>
   <p class="mu" style="margin-bottom:4px">Facebook group link (shown to players)</p><input id="fb" placeholder="https://www.facebook.com/groups/…" value="${esc(S.cfg.fb||"")}"><p class="mu" style="margin:10px 0 4px">How to pay (shown to players)</p><textarea id="pay" style="min-height:60px">${esc(S.cfg.pay)}</textarea>${B("cfg","Save settings",[],"p")}</div>`;
+  h+=`<div class="card"><h2>Premier League table (manual)</h2><p class="mu">The free data source only gives the top 5. Paste the full table here, one team per line as <b>Team, P, W, D, L, GD, Pts</b> in table order (copy the figures from premierleague.com/tables). Players see this until a full live table is available.</p><textarea id="tb" style="min-height:200px" placeholder="Arsenal, 15, 11, 3, 1, 20, 36&#10;Man City, 15, 10, 2, 3, 15, 32">${esc(((S.tbl||{}).rows||[]).map(r=>[r.t,r.p,r.w,r.d,r.l,r.gd,r.pts].join(", ")).join("\n"))}</textarea><div style="margin-top:8px">${B("saveTbl","Save table",[],"p")}</div></div>`;
   return h;
 }
 function vFixtures(){
@@ -351,16 +355,21 @@ const TB={rows:null,ts:0,busy:false,err:false};
 function loadTable(){
   if(TB.busy||Date.now()-TB.ts<600000)return;TB.busy=true;
   const d=new Date(),y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;
-  fetch("https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=4328&s="+y+"-"+(y+1)).then(r=>r.json())
+  fetch("https://www.thesportsdb.com/api/v1/json/"+SPORTSDB_KEY+"/lookuptable.php?l=4328&s="+y+"-"+(y+1)).then(r=>r.json())
     .then(j=>{TB.rows=(j.table||[]).sort((a,b)=>+a.intRank-+b.intRank);TB.err=!TB.rows.length})
     .catch(()=>{TB.err=true}).finally(()=>{TB.busy=false;TB.ts=Date.now();render()});
 }
 function vTable(){
   loadTable();
   const link=`<a href="https://www.premierleague.com/tables" target="_blank" rel="noopener">premierleague.com/tables ↗</a>`;
-  if(!TB.rows)return`<div class="card"><h2>Premier League table</h2><p class="mu">${TB.err?"The table couldn’t be loaded just now. See it on "+link:"Loading…"}</p></div>`;
-  const n=TB.rows.length;
-  return`<div class="card"><h2>Premier League table</h2><div class="scroll"><table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${TB.rows.map((r,i)=>{const c=i<4?"var(--ok)":i>=n-3?"var(--no)":"transparent";return`<tr><td style="border-left:4px solid ${c}">${esc(r.intRank)}</td><td>${esc(r.strTeam)}</td><td>${esc(r.intPlayed)}</td><td>${esc(r.intWin)}</td><td>${esc(r.intDraw)}</td><td>${esc(r.intLoss)}</td><td>${esc(r.intGoalDifference)}</td><td><b>${esc(r.intPoints)}</b></td></tr>`}).join("")}</table></div><p class="mu">Green: top four. Pink: bottom three. Data from TheSportsDB and may lag behind live scores. Official table: ${link}</p></div>`;
+  let rows=null,note="";
+  const api=(TB.rows||[]).map(r=>({t:r.strTeam,p:r.intPlayed,w:r.intWin,d:r.intDraw,l:r.intLoss,gd:r.intGoalDifference,pts:r.intPoints}));
+  if(api.length>=20){rows=api;note="Data from TheSportsDB."}
+  else if(S.tbl&&S.tbl.rows&&S.tbl.rows.length){rows=S.tbl.rows;note="Updated by the organiser "+fmt(S.tbl.at)+"."}
+  else if(api.length){rows=api;note="Only the top "+api.length+" are available from the free data source."}
+  if(!rows)return`<div class="card"><h2>Premier League table</h2><p class="mu">${TB.err?"The table isn’t available just now. See it on "+link:"Loading…"}</p></div>`;
+  const n=rows.length;
+  return`<div class="card"><h2>Premier League table</h2><div class="scroll"><table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>${rows.map((r,i)=>{const c=i<4?"var(--ok)":i>=n-3&&n>=20?"var(--no)":"transparent";return`<tr><td style="border-left:4px solid ${c}">${i+1}</td><td>${esc(r.t)}</td><td>${esc(r.p)}</td><td>${esc(r.w)}</td><td>${esc(r.d)}</td><td>${esc(r.l)}</td><td>${esc(r.gd)}</td><td><b>${esc(r.pts)}</b></td></tr>`}).join("")}</table></div><p class="mu">Green: top four. Pink: bottom three. ${note} Official table: ${link}</p></div>`;
 }
 function vMsg(){
   if(!me)return`<div class="card">Sign in to message the organiser.</div>`;
