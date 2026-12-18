@@ -102,6 +102,7 @@ const S={cfg:{lockMins:90,fee:5,pay:"",},fx:{},players:{},paid:{},picks:{},praw:
 let me=null,admin=false,tab="play",db=null,ready=false,agw=null,sgw=null,mth=null,gid=location.hash.slice(1)||null;
 const mk={};let GS={},fgw=null;
 const pk=(id,g)=>{const t=(S.picks[id]||{})[g];return `<span class="mu">GW${g}:</span> `+(t?(valid(g,t)?`<b>${esc(t)}</b>`:`<span class="tag out">${esc(t)} – postponed</span>`):`<span class="mu">no pick yet</span>`)};
+const r1Open=()=>{const l=gws();return !l.length||Date.now()<lockOf(l[0])};
 const firstOpen=()=>allGws().find(g=>Date.now()<lockOf(g));
 const gwStat=g=>{if(Date.now()<lockOf(g))return g===firstOpen()?["OPEN – players can pick now","live"]:["FUTURE – not open yet","up"];return fxs(g).every(f=>f.st!=="sched")?["COMPLETE","done"]:["LOCKED – awaiting results","lock"]};
 const gcol=id=>`hsl(${(gl().indexOf(id)*67+280)%360} 55% 38%)`;
@@ -203,14 +204,14 @@ const A={
   async login(){const{error}=await sb.auth.signInWithPassword({email:gv("em"),password:document.getElementById("pw").value});if(error)am(error.message)},
   async signup(){const{data,error}=await sb.auth.signUp({email:gv("em"),password:document.getElementById("pw").value});if(error)return am(error.message);if(!data.session)am("Check your email to confirm your account, then sign in.")},
   out(){sb.auth.signOut().then(()=>location.reload())},
-  join(){const f=document.getElementById("nm").value.trim(),sel=document.getElementById("jt"),t=sel&&sel.value;
+  join(){if(!r1Open())return alert("Round 1 has started – no new entries.");const f=document.getElementById("nm").value.trim(),sel=document.getElementById("jt"),t=sel&&sel.value;
     if(!gid||f.split(/\s+/).length<2)return alert("Please enter your full name (first and last name).");
     if(sel&&!t)return alert("Please choose your team for this gameweek.");
     setMyG(e=>({...e,name:short(f)}));pw({names:{[nk(me)]:f}});if(t)A.pick(t,me)},
   pick(t,id){id=id||me;const g=calc().open,[o,k]=id.split("~"),raw={...(S.praw[o]||{})},pg={...((raw.g||{})[gid]||{})};
     if(k)pg.x={...(pg.x||{}),[k]:{...((pg.x||{})[k]||{}),[g]:t}};else pg.m={...(pg.m||{}),[g]:t};
     w("picks/"+o,{...raw,g:{...(raw.g||{}),[gid]:pg}})},
-  addE(){const f=document.getElementById("en").value.trim(),sel=document.getElementById("et"),t=sel&&sel.value;
+  addE(){if(!r1Open())return alert("Round 1 has started – no new entries.");const f=document.getElementById("en").value.trim(),sel=document.getElementById("et"),t=sel&&sel.value;
     if(f.split(/\s+/).length<2)return alert("Please enter their full name (first and last name).");
     if(sel&&!t)return alert("Please choose a team for this entry.");
     const k=Date.now().toString(36);setMyG(e=>({...e,extras:[...(e.extras||[]),{k,name:short(f)}]}));pw({names:{[nk(me+"~"+k)]:f}});if(t)A.pick(t,me+"~"+k)},
@@ -229,7 +230,7 @@ const A={
     Promise.all([db.doc("games/"+id).delete(),db.doc("paid/"+id).delete()]).then(()=>{gid=null;location.hash="";render()}).catch(e=>alert("Couldn’t delete: "+(e.message||e.code)))},
   game(v){gid=v;location.hash=v;render()},
   paid(id,v){w("paid/"+gid,{ids:{...(S.paidDocs[gid]||{}),[id]:v}})},
-  add(){const n=document.getElementById("an").value.trim();if(!n||!gid)return;const id="m"+Date.now().toString(36);w("players/"+id,{games:{[gid]:{name:short(n)}},manual:true});w("pnames/"+id,{names:{[nk(id)]:n}});A.paid(id,true)},
+  add(){if(!r1Open())return alert("Round 1 has started – no new entries.");const n=document.getElementById("an").value.trim();if(!n||!gid)return;const id="m"+Date.now().toString(36);w("players/"+id,{games:{[gid]:{name:short(n)}},manual:true});w("pnames/"+id,{names:{[nk(id)]:n}});A.paid(id,true)},
   imp(){
     const g=+document.getElementById("ig").value,list=[];
     document.getElementById("it").value.split("\n").forEach(l=>{
@@ -289,6 +290,7 @@ function vEntry(G,id){
 }
 function vPlay(G){
   if(!me)return`<div class="card">Sign in to claude.ai to play.</div>`;
+  if(!myG()&&!r1Open())return`<div class="card"><h2>Entries closed</h2><p class="mu">Round 1 of ${esc(gm().name)} has started, so no new entries can be added.</p></div>`;
   if(!myG())return`<div class="card"><h2>Join ${esc(gm().name)}</h2><p class="mu">Entry is £${fee()} per entry. Enter your full name – only the organiser sees it. Other players see your first name and last initial (e.g. “Dave S.”).</p><input id="nm" placeholder="Full name" maxlength="40">${teamSel(G,"jt")}<div style="margin-top:10px">${B("join","Join","","p")}</div></div>`;
   const ids=[me,...(myG().extras||[]).map(x=>me+"~"+x.k)],un=ids.filter(i=>!S.paid[i]).length;
   let h=`<div class="card"><div class="row">${gm().prize?`<div><div class="mu">Prize Pot</div><div class="big">£${esc(gm().prize)}</div></div>`:""}<div><div class="mu">Your entries</div><div class="big">${ids.length}</div></div></div>`;
@@ -297,7 +299,7 @@ function vPlay(G){
   h+=`<p class="mu"><a href="${PL}" target="_blank" rel="noopener">Check fixtures on premierleague.com ↗</a>${/^https?:\/\//.test(S.cfg.fb||"")?` · <a href="${esc(S.cfg.fb)}" target="_blank" rel="noopener">Facebook group ↗</a>`:""}</p></div>`;
   h+=ids.map(i=>vEntry(G,i)).join("");
   if(!G.open&&!G.winners)h+=`<div class="card">Waiting for the next gameweek’s fixtures.</div>`;
-  h+=`<div class="card"><h2>Add another entry</h2><p class="mu">Managing entries for others? Add each one here (£${esc(fee())} each).</p><input id="en" placeholder="Their full name" maxlength="40">${teamSel(G,"et")}<div style="margin-top:10px">${B("addE","Add entry","","p")}</div></div>`;
+  if(r1Open())h+=`<div class="card"><h2>Add another entry</h2><p class="mu">Managing entries for others? Add each one here (£${esc(fee())} each).</p><input id="en" placeholder="Their full name" maxlength="40">${teamSel(G,"et")}<div style="margin-top:10px">${B("addE","Add entry","","p")}</div></div>`;
   return h;
 }
 function vSheet(G){
@@ -341,7 +343,7 @@ function vAdmin(G){
   Object.keys(S.ent).sort((a,b)=>nm(a).localeCompare(nm(b))).forEach(id=>{
     h+=`<tr><td>${esc(fullName(id))}${S.ent[id].manual?' <span class="mu">(manual)</span>':S.ent[id].k?' <span class="mu">(managed by '+esc(nm(S.ent[id].owner))+')</span>':""}</td><td>${S.paid[id]?'<span class="tag through">Paid</span>':'<span class="tag pending">Unpaid</span>'}</td><td>${B("paid",S.paid[id]?"Unmark":"Mark paid",[id,!S.paid[id]])}</td><td>${(S.ent[id].bb||S.paid["bb:"+id]||(G.R[id]&&!G.R[id].alive&&G.R[id].hist.length===1))?`<span class="tag ${S.paid["bb:"+id]?"through":"pending"}">Buy-back${S.paid["bb:"+id]?" paid":S.ent[id].bb?" requested":""}</span> `+B("paid",S.paid["bb:"+id]?"Unmark BB":"Mark BB paid",["bb:"+id,!S.paid["bb:"+id]]):""}</td>`+
     (g&&S.paid[id]&&G.R[id]&&G.R[id].alive?`<td>${pk(id,g)}</td><td><select data-c="apick" data-id="${id}"><option value="">Set pick…</option>${teams(g).filter(t=>valid(g,t)&&!used(G,id).has(t)).map(t=>`<option ${((S.picks[id]||{})[g]===t)?"selected":""}>${esc(t)}</option>`).join("")}</select></td>`:"<td></td><td></td>")+`</tr>`});
-  h+=`</table></div><div class="row" style="margin-top:10px"><input id="an" placeholder="Add a cash-paying player"> ${B("add","Add (paid)")}</div></div>
+  h+=`</table></div>${r1Open()?`<div class="row" style="margin-top:10px"><input id="an" placeholder="Add a cash-paying player"> ${B("add","Add (paid)")}</div>`:`<p class="mu" style="margin-top:10px">Entries are closed for this game – Round 1 has started.</p>`}</div>
   <div class="card"><h2>Settings (all games)</h2><div class="row"><label>Close picks (mins before first kick-off)<input id="lm" type="number" value="${esc(S.cfg.lockMins)}"></label></div>
   <p class="mu" style="margin-bottom:4px">Facebook group link (shown to players)</p><input id="fb" placeholder="https://www.facebook.com/groups/…" value="${esc(S.cfg.fb||"")}"><p class="mu" style="margin:10px 0 4px">How to pay (shown to players)</p><textarea id="pay" style="min-height:60px">${esc(S.cfg.pay)}</textarea>${B("cfg","Save settings",[],"p")}</div>`;
   h+=`<div class="card"><h2>Premier League table (manual)</h2><p class="mu">The free data source only gives the top 5. Paste the full table here, one team per line as <b>Team, P, W, D, L, GD, Pts</b> in table order (copy the figures from premierleague.com/tables). Players see this until a full live table is available.</p><textarea id="tb" style="min-height:200px" placeholder="Arsenal, 15, 11, 3, 1, 20, 36&#10;Man City, 15, 10, 2, 3, 15, 32">${esc(((S.tbl||{}).rows||[]).map(r=>[r.t,r.p,r.w,r.d,r.l,r.gd,r.pts].join(", ")).join("\n"))}</textarea><div style="margin-top:8px">${B("saveTbl","Save table",[],"p")}</div></div>`;
