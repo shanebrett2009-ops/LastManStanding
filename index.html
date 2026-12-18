@@ -101,6 +101,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const S={cfg:{lockMins:90,fee:5,pay:"",},fx:{},players:{},paid:{},picks:{},praw:{},ent:{},games:{},paidDocs:{},priv:{},msgs:{}};
 let me=null,admin=false,tab="play",db=null,ready=false,agw=null,sgw=null,mth=null,gid=location.hash.slice(1)||null;
 const mk={};let GS={},fgw=null;
+const pk=(id,g)=>{const t=(S.picks[id]||{})[g];return `<span class="mu">GW${g}:</span> `+(t?(valid(g,t)?`<b>${esc(t)}</b>`:`<span class="tag out">${esc(t)} – postponed</span>`):`<span class="mu">no pick yet</span>`)};
 const firstOpen=()=>allGws().find(g=>Date.now()<lockOf(g));
 const gwStat=g=>{if(Date.now()<lockOf(g))return g===firstOpen()?["OPEN – players can pick now","live"]:["FUTURE – not open yet","up"];return fxs(g).every(f=>f.st!=="sched")?["COMPLETE","done"]:["LOCKED – awaiting results","lock"]};
 const gcol=id=>`hsl(${(gl().indexOf(id)*67+280)%360} 55% 38%)`;
@@ -339,7 +340,7 @@ function vAdmin(G){
   h+=`<div class="card"><h2>Players &amp; payments</h2><div class="scroll"><table>`;
   Object.keys(S.ent).sort((a,b)=>nm(a).localeCompare(nm(b))).forEach(id=>{
     h+=`<tr><td>${esc(fullName(id))}${S.ent[id].manual?' <span class="mu">(manual)</span>':S.ent[id].k?' <span class="mu">(managed by '+esc(nm(S.ent[id].owner))+')</span>':""}</td><td>${S.paid[id]?'<span class="tag through">Paid</span>':'<span class="tag pending">Unpaid</span>'}</td><td>${B("paid",S.paid[id]?"Unmark":"Mark paid",[id,!S.paid[id]])}</td><td>${(S.ent[id].bb||S.paid["bb:"+id]||(G.R[id]&&!G.R[id].alive&&G.R[id].hist.length===1))?`<span class="tag ${S.paid["bb:"+id]?"through":"pending"}">Buy-back${S.paid["bb:"+id]?" paid":S.ent[id].bb?" requested":""}</span> `+B("paid",S.paid["bb:"+id]?"Unmark BB":"Mark BB paid",["bb:"+id,!S.paid["bb:"+id]]):""}</td>`+
-    (g&&S.paid[id]&&G.R[id]&&G.R[id].alive?`<td><select data-c="apick" data-id="${id}"><option value="">Set pick…</option>${teams(g).filter(t=>valid(g,t)&&!used(G,id).has(t)).map(t=>`<option ${((S.picks[id]||{})[g]===t)?"selected":""}>${esc(t)}</option>`).join("")}</select></td>`:"<td></td>")+`</tr>`});
+    (g&&S.paid[id]&&G.R[id]&&G.R[id].alive?`<td>${pk(id,g)}</td><td><select data-c="apick" data-id="${id}"><option value="">Set pick…</option>${teams(g).filter(t=>valid(g,t)&&!used(G,id).has(t)).map(t=>`<option ${((S.picks[id]||{})[g]===t)?"selected":""}>${esc(t)}</option>`).join("")}</select></td>`:"<td></td><td></td>")+`</tr>`});
   h+=`</table></div><div class="row" style="margin-top:10px"><input id="an" placeholder="Add a cash-paying player"> ${B("add","Add (paid)")}</div></div>
   <div class="card"><h2>Settings (all games)</h2><div class="row"><label>Close picks (mins before first kick-off)<input id="lm" type="number" value="${esc(S.cfg.lockMins)}"></label></div>
   <p class="mu" style="margin-bottom:4px">Facebook group link (shown to players)</p><input id="fb" placeholder="https://www.facebook.com/groups/…" value="${esc(S.cfg.fb||"")}"><p class="mu" style="margin:10px 0 4px">How to pay (shown to players)</p><textarea id="pay" style="min-height:60px">${esc(S.cfg.pay)}</textarea>${B("cfg","Save settings",[],"p")}</div>`;
